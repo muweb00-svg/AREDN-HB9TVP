@@ -1,0 +1,49 @@
+AREDN Strecken-Monitor (Traceroute) V2  –  HB9TVP
+=================================================
+
+Start
+-----
+AREDN-Trace.exe doppelklicken (keine Installation, keine Admin-Rechte nötig).
+Windows-Warnung beim ersten Start: "Weitere Informationen" -> "Trotzdem ausführen".
+
+Bedienung
+---------
+IP Start (optional) : Knoten A. Leer = ab diesem PC. Wird auch über den Knotennamen
+                      erkannt (z.B. localnode.local.mesh).
+IP Ende             : Knoten K (IP oder Name)
+Ping-Intervall      : alle x Sekunden wird jeder Hop angepingt (Standard 1 s)
+AUSFALL nach x      : so viele Verluste in Folge = AUSFALL (Standard 3)
+AREDN-Knotendaten   : alle 5 s werden von jedem Knoten Uptime, Kanal,
+                      Signal / Noise / SNR abgefragt (sysinfo.json, ohne Login)
+
+Was im Log steht
+----------------
+AUSFALL / WIEDER OK  Hop fällt aus / ist wieder da, mit Dauer
+UNTERBRUCH zwischen  zwischen welchen Hops die Verbindung abbricht
+KEINE ROUTE          ein Knoten meldet, dass er das Ziel nicht mehr erreicht
+ROUTE GEÄNDERT       das Mesh hat eine andere Route gewählt
+NEUSTART ERKANNT     Uptime eines Knotens ist zurückgesprungen -> Knoten hat neu
+                     gestartet (z.B. wegen Spannungseinbruch), mit ca. Uhrzeit
+KEIN NEUSTART        nach einem Ausfall: Knoten lief durch, nur die Verbindung
+                     war weg (Funk / Störung / Funkmodul)
+KANALWECHSEL         ein Knoten hat den Funkkanal gewechselt
+NOISE-ANSTIEG        Noise eines Knotens liegt 6 dB oder mehr über seinem Normalwert
+SNR-EINBRUCH         SNR eines Links liegt 6 dB oder mehr unter dem Normalwert
+STOP                 Zusammenfassung pro Hop (Verluste, Ausfälle, Neustarts)
+
+Log-Dateien (Ordner "AREDN-Trace-Logs" neben der exe)
+-----------------------------------------------------
+..._.log          Ereignisse mit Datum/Zeit (Notepad)
+..._ping.csv      jede Sekunde RTT (ms) jedes Hops, VERLUST oder KEINE ROUTE
+..._links.csv     Signal, Noise, SNR pro Link und Richtung (+ weitere AREDN-Felder)
+..._knoten.csv    Uptime, Kanal, Load jedes Knotens
+CSV-Dateien öffnen direkt in Excel (Trennzeichen ;).
+
+Verknüpfung mit Autostart (optional)
+------------------------------------
+AREDN-Trace.exe -start 10.1.2.3 -ende 10.4.5.6 -intervall 1 -auto
+(Parameter: -start, -ende, -intervall, -log <Ordner>, -auto)
+
+Diagnose
+--------
+AREDN-Trace.exe -selftest 10.4.5.6   -> schreibt selftest.txt
