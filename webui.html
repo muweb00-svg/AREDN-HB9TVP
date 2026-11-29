@@ -52,7 +52,7 @@
     <legend>Strecke</legend>
     <div class="grid">
       <label for="start">IP Start (Knoten A, optional):</label>
-      <input type="text" id="start" placeholder="leer = ab diesem Mac" title="Leer lassen = ab diesem Mac. Sonst werden erst die Hops ab dieser IP überwacht.">
+      <input type="text" id="start" placeholder="leer = alle Hops (empfohlen)" title="Leer lassen = alle Hops ab diesem Mac (empfohlen). Die IP dieses Macs NICHT eintragen – sie kommt im Pfad nie vor. Nur eine IP aus der Spalte IP eintragen, um erst ab diesem Knoten zu überwachen.">
       <label for="end">IP Ende (Knoten K):</label>
       <input type="text" id="end" placeholder="IP oder Name, z.B. hb9xyz-node.local.mesh">
       <button class="primary" id="btnStart" onclick="start()">Start</button>

@@ -235,7 +235,7 @@ func main() {
 				Layout: Grid{Columns: 6},
 				Children: []Widget{
 					Label{Text: "IP Start (Knoten A, optional):"},
-					LineEdit{AssignTo: &edStart, Text: argStart, MinSize: Size{Width: 170}, ToolTipText: "Leer lassen = ab diesem PC. Sonst werden erst die Hops ab dieser IP überwacht."},
+					LineEdit{AssignTo: &edStart, Text: argStart, MinSize: Size{Width: 170}, CueBanner: "leer = alle Hops (empfohlen)", ToolTipText: "Leer lassen = alle Hops ab diesem PC (empfohlen).\r\nDie IP dieses PCs NICHT eintragen – sie kommt im Pfad nie vor.\r\nNur eine IP aus der Spalte IP eintragen, um erst ab diesem Knoten zu überwachen."},
 					Label{Text: "IP Ende (Knoten K):"},
 					LineEdit{AssignTo: &edEnd, Text: argEnd, MinSize: Size{Width: 170}, ToolTipText: "IP-Adresse oder Name (z.B. hb9xyz-node.local.mesh)"},
 					PushButton{AssignTo: &btnStart, Text: "Start", MinSize: Size{Width: 110}, OnClicked: onStart},
