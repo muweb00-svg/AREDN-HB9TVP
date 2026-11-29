@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>AREDN Strecken-Monitor V{{VERSION}} – HB9TVP</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --line:#d6d9de; --text:#1d2330; --muted:#667085;
+          --ok:#d3f2d3; --loss:#fff0b0; --down:#ffc4c4; --nor:#e4e4e4; --accent:#1e5aa0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+         background:var(--bg); color:var(--text); display:flex; flex-direction:column; height:100vh; }
+  header { background:var(--accent); color:#fff; padding:8px 14px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  header .sp { flex:1; }
+  header button { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); }
+  main { flex:1; display:flex; flex-direction:column; padding:10px 14px; gap:8px; min-height:0; }
+  fieldset { border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:8px 12px; margin:0; }
+  legend { color:var(--muted); padding:0 4px; }
+  .grid { display:grid; grid-template-columns:auto 1fr auto 1fr auto auto; gap:6px 10px; align-items:center; }
+  input[type=text], input[type=number] { width:100%; padding:5px 7px; border:1px solid var(--line); border-radius:4px; font:inherit; }
+  input:disabled { background:#f0f0f0; color:#888; }
+  button { font:inherit; padding:5px 14px; border-radius:4px; border:1px solid #b9bec7; background:#fff; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); min-width:100px; }
+  button.stop { min-width:100px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row input { flex:1; }
+  #status { font-weight:600; }
+  .tablewrap { background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:auto; flex:1 1 45%; min-height:120px; }
+  table { border-collapse:collapse; width:100%; white-space:nowrap; }
+  th { position:sticky; top:0; background:#eceef2; text-align:left; font-weight:600; padding:4px 8px; border-bottom:1px solid var(--line); }
+  td { padding:3px 8px; border-bottom:1px solid #eef0f3; }
+  tr.s1 td { background:var(--ok); } tr.s2 td { background:var(--loss); }
+  tr.s3 td { background:var(--down); } tr.s4 td { background:var(--nor); }
+  #log { background:var(--panel); border:1px solid var(--line); border-radius:6px; flex:1 1 55%; min-height:120px;
+         overflow:auto; font:12px Menlo,Consolas,monospace; white-space:pre; padding:6px 8px; margin:0; }
+  #log .alarm { color:#b00020; font-weight:600; } #log .good { color:#1b7a1b; } #log .warn { color:#a15c00; }
+  dialog { border:none; border-radius:8px; padding:20px 26px; max-width:520px; box-shadow:0 10px 40px rgba(0,0,0,.3); }
+  dialog h2 { margin-top:0; font-size:16px; }
+  dialog p { line-height:1.5; margin:.5em 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AREDN Strecken-Monitor (Traceroute) V{{VERSION}} – HB9TVP</h1>
+  <span class="sp"></span>
+  <button onclick="document.getElementById('info').showModal()">Info</button>
+  <button onclick="quitApp()">Programm beenden</button>
+</header>
+<main>
+  <fieldset>
+    <legend>Strecke</legend>
+    <div class="grid">
+      <label for="start">IP Start (Knoten A, optional):</label>
+      <input type="text" id="start" placeholder="leer = ab diesem Mac" title="Leer lassen = ab diesem Mac. Sonst werden erst die Hops ab dieser IP überwacht.">
+      <label for="end">IP Ende (Knoten K):</label>
+      <input type="text" id="end" placeholder="IP oder Name, z.B. hb9xyz-node.local.mesh">
+      <button class="primary" id="btnStart" onclick="start()">Start</button>
+      <button class="stop" id="btnStop" onclick="stop()" disabled>Stop</button>
+
+      <label for="interval">Ping-Intervall (Sekunden):</label>
+      <input type="number" id="interval" min="1" max="60" value="1">
+      <label for="thresh">AUSFALL nach x Verlusten:</label>
+      <input type="number" id="thresh" min="1" max="30" value="3">
+      <label style="grid-column:span 2"><input type="checkbox" id="links" checked> AREDN-Knotendaten (SNR, Uptime, Kanal) mitloggen</label>
+    </div>
+  </fieldset>
+  <div class="row">
+    <span>Log-Ordner:</span>
+    <input type="text" id="logdir">
+    <button id="btnDir" onclick="api('openlogs')">Ordner öffnen</button>
+  </div>
+  <div id="status">Bereit.</div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Hop</th><th>IP</th><th>Name</th><th>Status</th><th>RTT</th><th>Verlust</th><th>Ausfälle</th><th>Ausfallzeit</th><th>Uptime Knoten</th><th>Kanal</th><th>Link zum nächsten Hop</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <pre id="log"></pre>
+</main>
+
+<dialog id="info">
+  <h2>Info / Impressum</h2>
+  <p><b>AREDN Strecken-Monitor (Traceroute)</b><br>Version {{VERSION}} – {{DATE}} (macOS)</p>
+  <p>Autor: Urs, HB9TVP<br>Erstellt mit Unterstützung von Claude (Anthropic)</p>
+  <p><b>Zweck:</b> Überwachung einer AREDN-Strecke über mehrere Knoten (A bis K).
+     Erkennt Unterbrüche pro Abschnitt, Routenwechsel, Neustarts von Knoten,
+     Kanalwechsel sowie Noise-/SNR-Einbrüche und protokolliert alles mit Datum
+     und Zeit in Log- und CSV-Dateien.</p>
+  <p><b>Technik:</b> ICMP ohne Admin-Rechte, Traceroute des Systems,
+     Knotendaten über AREDN sysinfo.json (ohne Login). Die Bedienung läuft nur
+     lokal auf diesem Mac (127.0.0.1).</p>
+  <p>Nutzung im Amateurfunk / AREDN-Mesh. Benutzung auf eigene Verantwortung, ohne Gewähr.</p>
+  <p>73 de HB9TVP</p>
+  <p style="text-align:right"><button onclick="document.getElementById('info').close()">OK</button></p>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+let next = 0, running = false;
+const stateClass = {1:'s1',2:'s2',3:'s3',4:'s4'};
+
+async function api(name, body) {
+  const r = await fetch('/api/' + name, {method: body ? 'POST' : 'GET',
+    headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+function setRunning(r) {
+  running = r;
+  $('btnStart').disabled = r; $('btnStop').disabled = !r;
+  for (const id of ['start','end','interval','thresh','links','logdir']) $(id).disabled = r;
+}
+async function start() {
+  const end = $('end').value.trim();
+  if (!end) { alert('Bitte «IP Ende» eingeben (Zielknoten K).'); return; }
+  $('log').textContent = ''; next = 0;
+  const res = await api('start', {Start: $('start').value, End: end,
+    Interval: parseFloat($('interval').value) || 1, Threshold: parseInt($('thresh').value) || 3,
+    LinkInfo: $('links').checked, LogDir: $('logdir').value});
+  if (res.error) { alert('Fehler: ' + res.error); return; }
+  setRunning(true);
+}
+async function stop() { $('btnStop').disabled = true; $('status').textContent = 'Wird gestoppt …'; await api('stop', {}); }
+async function quitApp() {
+  if (running && !confirm('Die Überwachung läuft noch. Wirklich beenden?')) return;
+  await api('quit', {});
+  document.body.innerHTML = '<p style="padding:40px;font-size:16px">AREDN-Trace wurde beendet. Dieses Fenster kann geschlossen werden.</p>';
+}
+function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function lineClass(l) {
+  if (/AUSFALL|UNTERBRUCH|NEUSTART ERKANNT|NOISE-ANSTIEG|SNR-EINBRUCH|KEINE ROUTE/.test(l)) return 'alarm';
+  if (/WIEDER OK|wieder normal|KEIN NEUSTART|alle Hops erreichbar/.test(l)) return 'good';
+  if (/ROUTE GEÄNDERT|KANALWECHSEL|WARNUNG/.test(l)) return 'warn';
+  return '';
+}
+async function poll() {
+  try {
+    const s = await api('state?since=' + next);
+    if (s.running !== running) setRunning(s.running);
+    $('status').textContent = s.status;
+    if (document.activeElement !== $('logdir') && !s.running) $('logdir').value = s.logDir;
+    $('rows').innerHTML = (s.rows || []).map(r =>
+      `<tr class="${stateClass[r.State]||''}"><td>${esc(r.Hop)}</td><td>${esc(r.IP)}</td><td>${esc(r.Name)}</td>` +
+      `<td>${esc(r.Status)}</td><td>${esc(r.RTT)}</td><td>${esc(r.Loss)}</td><td>${esc(r.Outages)}</td>` +
+      `<td>${esc(r.DownTotal)}</td><td>${esc(r.Uptime)}</td><td>${esc(r.Channel)}</td><td>${esc(r.Link)}</td></tr>`).join('');
+    if (s.lines && s.lines.length) {
+      const log = $('log');
+      const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      const frag = document.createDocumentFragment();
+      for (const l of s.lines) { const d = document.createElement('div'); d.textContent = l; d.className = lineClass(l); frag.appendChild(d); }
+      log.appendChild(frag);
+      if (atBottom) log.scrollTop = log.scrollHeight;
+    }
+    next = s.next;
+  } catch (e) { $('status').textContent = 'Verbindung zum Programm verloren (wurde es beendet?)'; }
+  setTimeout(poll, 1000);
+}
+(async () => {
+  const c = await api('config');
+  $('logdir').value = c.logDir; $('start').value = c.start || ''; $('end').value = c.end || '';
+  $('interval').value = c.interval || 1;
+  poll();
+})();
+</script>
+</body>
+</html>
